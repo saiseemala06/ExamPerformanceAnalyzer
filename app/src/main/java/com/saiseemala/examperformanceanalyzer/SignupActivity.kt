@@ -3,6 +3,7 @@ package com.saiseemala.examperformanceanalyzer
 
 import android.app.Activity
 import android.app.DatePickerDialog
+import android.content.Context
 import android.content.Intent
 import android.location.Address
 import android.os.Bundle
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontVariation.weight
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -321,7 +323,17 @@ fun FillActivityScreen() {
                                 else -> {
                                     errorMessage = ""
 
-                                    //Register
+                                    val accountData = AccountData(
+                                        FullName,
+                                        Course,
+                                        CurrentSemester,
+                                        email,
+                                        password,
+                                        
+                                    )
+                                    registerUser(accountData,context)
+
+
                                 }
                             }
                         },
@@ -351,17 +363,6 @@ fun FillActivityScreen() {
     }
 }
 
-data class AccountData
-    (
-    var name: String = "",
-    var dob: String = "",
-    var companyName: String = "",
-    var address: String = "",
-    var email: String = "",
-    var password: String = "",
-)
-
-
 @Composable
 fun DOBDateField(label: String, value: String, onClick: () -> Unit) {
     Column {
@@ -385,3 +386,47 @@ fun DOBDateField(label: String, value: String, onClick: () -> Unit) {
         }
     }
 }
+
+
+
+fun registerUser(accountData: AccountData, context: Context,onRegistered: () -> Unit={}) {
+
+    val firebaseDatabase = FirebaseDatabase.getInstance()
+    val databaseReference = firebaseDatabase.getReference("UsersData")
+
+    databaseReference.child(accountData.email.replace(".", ","))
+        .setValue(accountData)
+        .addOnCompleteListener { task ->
+            if (task.isSuccessful) {
+                Toast.makeText(context, "You Registered Successfully", Toast.LENGTH_SHORT)
+                    .show()
+
+                onRegistered.invoke()
+
+            } else {
+                Toast.makeText(
+                    context,
+                    "Registration Failed",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+        .addOnFailureListener { _ ->
+            Toast.makeText(
+                context,
+                "Something went wrong",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+}
+
+
+data class AccountData
+    (
+    var fullName: String = "",
+    var course: String = "",
+    var currentSemester: String = "",
+    var email: String = "",
+    var password: String = "",
+)
+

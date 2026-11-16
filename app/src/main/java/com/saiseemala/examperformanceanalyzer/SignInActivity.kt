@@ -3,6 +3,7 @@ package com.saiseemala.examperformanceanalyzer
 import kotlin.jvm.java
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -195,7 +196,16 @@ fun EnterActivityScreen() {
 
                                 else -> {
 
-                                   //login
+                                    val accountData = AccountData(
+                                        "",
+                                        "",
+                                        "",
+                                        email,
+                                        password
+                                    )
+
+                                    loginUser(accountData, context,)
+
                                 }
                             }
                         },
@@ -242,5 +252,43 @@ fun EnterActivityScreen() {
                 }
             }
         }
+    }
+}
+
+
+fun loginUser(accountData: AccountData, context: Context, onLoginSuccess: () -> Unit={}) {
+
+    val firebaseDatabase = FirebaseDatabase.getInstance()
+    val databaseReference =
+        firebaseDatabase.getReference("UsersData").child(accountData.email.replace(".", ","))
+
+    databaseReference.get().addOnCompleteListener { task ->
+        if (task.isSuccessful) {
+            val dbData = task.result?.getValue(accountData::class.java)
+            if (dbData != null) {
+                if (dbData.password == accountData.password) {
+
+//                    AppUserData.saveLoginStatus(context, true)
+//                    AppUserData.saveUserName(context, dbData.name)
+//                    AppUserData.saveUserEmail(context, dbData.emailid)
+                    Toast.makeText(context, "Login Successful", Toast.LENGTH_SHORT).show()
+
+                    onLoginSuccess.invoke()
+
+                } else {
+                    Toast.makeText(context, "Seems Incorrect Credentials", Toast.LENGTH_SHORT)
+                        .show()
+                }
+            } else {
+                Toast.makeText(context, "Your account not found", Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            Toast.makeText(
+                context,
+                "Something went wrong",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+
     }
 }
