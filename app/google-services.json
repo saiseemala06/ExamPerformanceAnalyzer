@@ -1,0 +1,30 @@
+
+{
+  "project_info": {
+    "project_number": "882611992381",
+    "project_id": "examperformanceanalyser",
+    "storage_bucket": "examperformanceanalyser.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:882611992381:android:bc13a1a0481d9025fff754",
+        "android_client_info": {
+          "package_name": "s3562935.saiseemala.examperformanceanalyzer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC3q8DIPnIVKBVyoo1Y84uiAHsy8id2bQY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

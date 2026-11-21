@@ -1,4 +1,4 @@
-package com.saiseemala.examperformanceanalyzer
+package s3562935.saiseemala.examperformanceanalyzer
 
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4

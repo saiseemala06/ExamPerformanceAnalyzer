@@ -1,4 +1,4 @@
-package com.saiseemala.examperformanceanalyzer.ui.theme
+package s3562935.saiseemala.examperformanceanalyzer.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle

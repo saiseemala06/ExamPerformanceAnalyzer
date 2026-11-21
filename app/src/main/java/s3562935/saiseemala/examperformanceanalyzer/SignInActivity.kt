@@ -1,4 +1,4 @@
-package com.saiseemala.examperformanceanalyzer
+package s3562935.saiseemala.examperformanceanalyzer
 
 import kotlin.jvm.java
 
@@ -51,7 +51,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.google.firebase.database.FirebaseDatabase
-import com.saiseemala.examperformanceanalyzer.ui.theme.BlueShade
+import s3562935.saiseemala.examperformanceanalyzer.ui.theme.BlueShade
 
 class SignInActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -97,7 +97,7 @@ fun EnterActivityScreen() {
             ) {
 
                 Image(
-                    painter = painterResource(id = R.drawable.app_icon),
+                    painter = painterResource(id =R.drawable.app_icon),
                     contentDescription = "App Icon",
                     modifier = Modifier.size(200.dp)
                 )
@@ -196,15 +196,19 @@ fun EnterActivityScreen() {
 
                                 else -> {
 
-                                    val accountData = AccountData(
-                                        "",
-                                        "",
-                                        "",
-                                        email,
-                                        password
-                                    )
+                                    val accountData =
+                                        AccountData(
+                                            "",
+                                            "",
+                                            "",
+                                            email,
+                                            password
+                                        )
 
-                                    loginUser(accountData, context,)
+                                    loginUser(
+                                        accountData,
+                                        context,
+                                    )
 
                                 }
                             }
@@ -268,10 +272,9 @@ fun loginUser(accountData: AccountData, context: Context, onLoginSuccess: () -> 
             if (dbData != null) {
                 if (dbData.password == accountData.password) {
 
-//                    AppUserData.saveLoginStatus(context, true)
-//                    AppUserData.saveUserName(context, dbData.name)
-//                    AppUserData.saveUserEmail(context, dbData.emailid)
                     Toast.makeText(context, "Login Successful", Toast.LENGTH_SHORT).show()
+
+                    context.startActivity(Intent(context, HomeScreenActivity::class.java))
 
                     onLoginSuccess.invoke()
 

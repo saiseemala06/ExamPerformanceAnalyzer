@@ -1,5 +1,6 @@
-package com.saiseemala.examperformanceanalyzer
+package s3562935.saiseemala.examperformanceanalyzer
 
+import android.R.attr.contentDescription
 import kotlin.jvm.java
 
 
@@ -37,8 +38,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.saiseemala.examperformanceanalyzer.ui.theme.BlueShade
-import com.saiseemala.examperformanceanalyzer.ui.theme.ExamPerformanceTheme
+import s3562935.saiseemala.examperformanceanalyzer.ui.theme.BlueShade
+import s3562935.saiseemala.examperformanceanalyzer.ui.theme.ExamPerformanceTheme
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
@@ -56,7 +57,9 @@ class MainActivity : ComponentActivity() {
 
         when (value) {
             2 -> {
-                gotoSignInActivity(this)
+                gotoSignInActivity(
+                    this
+                )
             }
 
             1->{
@@ -104,7 +107,7 @@ fun ExamPerformanceSplash() {
         ) {
 
             Image(
-                painter = painterResource(id = R.drawable.app_icon),
+                painter = painterResource(id =R.drawable.app_icon),
                 contentDescription = "App Icon",
                 modifier = Modifier.size(200.dp)
             )

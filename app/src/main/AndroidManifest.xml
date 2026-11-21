@@ -12,7 +12,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.ExamPerformanceAnalyser">
         <activity
-            android:name=".MainActivity"
+            android:name="s3562935.saiseemala.examperformanceanalyzer.MainActivity"
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.ExamPerformanceAnalyser">
@@ -23,11 +23,15 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".SignInActivity"
+            android:name="s3562935.saiseemala.examperformanceanalyzer.SignInActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".SignupActivity"
+            android:name="s3562935.saiseemala.examperformanceanalyzer.SignupActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name="s3562935.saiseemala.examperformanceanalyzer.HomeScreenActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
     </application>

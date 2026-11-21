@@ -1,4 +1,4 @@
-package com.saiseemala.examperformanceanalyzer
+package s3562935.saiseemala.examperformanceanalyzer
 
 import org.junit.Test
 

@@ -3,12 +3,12 @@ import org.gradle.kotlin.dsl.implementation
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-//    id("com.google.gms.google-services")
+    id("com.google.gms.google-services")
 
 }
 
 android {
-    namespace = "com.saiseemala.examperformanceanalyzer"
+    namespace = "s3562935.saiseemala.examperformanceanalyzer"
     compileSdk {
         version = release(36) {
             minorApiLevel = 1
@@ -16,7 +16,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.saiseemala.examperformanceanalyzer"
+        applicationId = "s3562935.saiseemala.examperformanceanalyzer"
         minSdk = 24
         targetSdk = 36
         versionCode = 1

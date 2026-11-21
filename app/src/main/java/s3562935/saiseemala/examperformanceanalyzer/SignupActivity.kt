@@ -1,11 +1,10 @@
-package com.saiseemala.examperformanceanalyzer
+package s3562935.saiseemala.examperformanceanalyzer
 
 
 import android.app.Activity
 import android.app.DatePickerDialog
 import android.content.Context
 import android.content.Intent
-import android.location.Address
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -44,14 +43,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontVariation.weight
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.google.firebase.database.FirebaseDatabase
-import com.saiseemala.examperformanceanalyzer.ui.theme.BlueShade
+import s3562935.saiseemala.examperformanceanalyzer.ui.theme.BlueShade
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -88,35 +86,6 @@ fun FillActivityScreen() {
 
     val context1 = LocalContext.current
 
-    var dobDate by remember { mutableStateOf("") }
-
-    val calendar = Calendar.getInstance()
-    val dateFormat = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault())
-
-    fun openDatePicker(
-        onSelect: (String) -> Unit,
-        minDate: Long? = null,
-        maxDate: Long? = null
-    ) {
-        val dp = DatePickerDialog(
-            context1,
-            { _, year, month, day ->
-                val c = Calendar.getInstance().apply {
-                    set(year, month, day)
-                }
-                onSelect(dateFormat.format(c.time))
-            },
-            calendar.get(Calendar.YEAR),
-            calendar.get(Calendar.MONTH),
-            calendar.get(Calendar.DAY_OF_MONTH)
-        )
-
-        minDate?.let { dp.datePicker.minDate = it }
-
-        maxDate?.let { dp.datePicker.maxDate = it }
-
-        dp.show()
-    }
 
 
     Box(
@@ -171,8 +140,6 @@ fun FillActivityScreen() {
                 ) {
                     Spacer(modifier = Modifier.height(32.dp))
 
-
-
                     Spacer(modifier = Modifier.height(24.dp))
 
                     OutlinedTextField(
@@ -188,22 +155,6 @@ fun FillActivityScreen() {
                             unfocusedBorderColor = Color.Gray
                         )
                     )
-
-//                    DOBDateField(
-//                        label = "Date of Birth",
-//                        value = dobDate,
-//                        onClick = {
-//                            val today = Calendar.getInstance().apply {
-//                                set(Calendar.HOUR_OF_DAY, 0)
-//                                set(Calendar.MINUTE, 0)
-//                                set(Calendar.SECOND, 0)
-//                                set(Calendar.MILLISECOND, 0)
-//                            }.timeInMillis
-//
-//                            openDatePicker({ dobDate = it }, 1990)
-//                        }
-//                    )
-
 
                     OutlinedTextField(
                         value = Course,
@@ -323,15 +274,19 @@ fun FillActivityScreen() {
                                 else -> {
                                     errorMessage = ""
 
-                                    val accountData = AccountData(
-                                        FullName,
-                                        Course,
-                                        CurrentSemester,
-                                        email,
-                                        password,
-                                        
+                                    val accountData =
+                                        AccountData(
+                                            FullName,
+                                            Course,
+                                            CurrentSemester,
+                                            email,
+                                            password,
+
+                                            )
+                                    registerUser(
+                                        accountData,
+                                        context
                                     )
-                                    registerUser(accountData,context)
 
 
                                 }
@@ -363,33 +318,9 @@ fun FillActivityScreen() {
     }
 }
 
-@Composable
-fun DOBDateField(label: String, value: String, onClick: () -> Unit) {
-    Column {
-        Text(label, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(6.dp))
-
-        Box {
-            OutlinedTextField(
-                value = value,
-                onValueChange = {},
-                readOnly = true,
-                placeholder = { Text("Select $label") },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .background(Color.Transparent)
-                    .clickable { onClick() }
-            )
-        }
-    }
-}
 
 
-
-fun registerUser(accountData: AccountData, context: Context,onRegistered: () -> Unit={}) {
+fun registerUser(accountData: AccountData, context: Context, onRegistered: () -> Unit={}) {
 
     val firebaseDatabase = FirebaseDatabase.getInstance()
     val databaseReference = firebaseDatabase.getReference("UsersData")
@@ -401,7 +332,8 @@ fun registerUser(accountData: AccountData, context: Context,onRegistered: () -> 
                 Toast.makeText(context, "You Registered Successfully", Toast.LENGTH_SHORT)
                     .show()
 
-                onRegistered.invoke()
+                context.startActivity(Intent(context, SignInActivity::class.java))
+                (context as Activity).finish()
 
             } else {
                 Toast.makeText(
