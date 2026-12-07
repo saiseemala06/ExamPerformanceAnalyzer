@@ -1,8 +1,5 @@
 package s3562935.saiseemala.examperformanceanalyzer
 
-import android.R.attr.contentDescription
-import kotlin.jvm.java
-
 
 import android.app.Activity
 import android.content.Intent
@@ -31,16 +28,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import s3562935.saiseemala.examperformanceanalyzer.data.UserData
 import s3562935.saiseemala.examperformanceanalyzer.ui.theme.BlueShade
 import s3562935.saiseemala.examperformanceanalyzer.ui.theme.ExamPerformanceTheme
-import kotlinx.coroutines.delay
+import kotlin.jvm.java
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,7 +60,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            1->{
+            1 -> {
                 gotoHomeActivity(this)
             }
 
@@ -73,6 +71,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun LoadingScreenCheck(isUserLoggedIn: (value: Int) -> Unit) {
     var splashValue by remember { mutableStateOf(true) }
+    val context = LocalContext.current
+
 
     LaunchedEffect(Unit) {
         delay(3000)
@@ -83,13 +83,16 @@ fun LoadingScreenCheck(isUserLoggedIn: (value: Int) -> Unit) {
         ExamPerformanceSplash()
     } else {
 
-
+        if (UserData.getLoginStatus(context)) {
+            isUserLoggedIn.invoke(1)
+        } else {
             isUserLoggedIn.invoke(2)
+
+        }
 
 
     }
 }
-
 
 
 @Composable
@@ -107,7 +110,7 @@ fun ExamPerformanceSplash() {
         ) {
 
             Image(
-                painter = painterResource(id =R.drawable.app_icon),
+                painter = painterResource(id = R.drawable.app_icon),
                 contentDescription = "App Icon",
                 modifier = Modifier.size(200.dp)
             )
@@ -155,6 +158,6 @@ fun gotoSignInActivity(context: Activity) {
 }
 
 fun gotoHomeActivity(context: Activity) {
-//    context.startActivity(Intent(context, HomeActivity::class.java))
-//    context.finish()
+    context.startActivity(Intent(context, HomeScreenActivity::class.java))
+    context.finish()
 }

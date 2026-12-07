@@ -1,7 +1,5 @@
 package s3562935.saiseemala.examperformanceanalyzer
 
-import kotlin.jvm.java
-
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -51,6 +49,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.google.firebase.database.FirebaseDatabase
+import s3562935.saiseemala.examperformanceanalyzer.data.UserData
 import s3562935.saiseemala.examperformanceanalyzer.ui.theme.BlueShade
 
 class SignInActivity : ComponentActivity() {
@@ -273,6 +272,10 @@ fun loginUser(accountData: AccountData, context: Context, onLoginSuccess: () -> 
                 if (dbData.password == accountData.password) {
 
                     Toast.makeText(context, "Login Successful", Toast.LENGTH_SHORT).show()
+
+                    UserData.saveLoginStatus(context, true)
+                    UserData.saveUserName(context, dbData.fullName)
+                    UserData.saveUserEmail(context, dbData.email)
 
                     context.startActivity(Intent(context, HomeScreenActivity::class.java))
 
