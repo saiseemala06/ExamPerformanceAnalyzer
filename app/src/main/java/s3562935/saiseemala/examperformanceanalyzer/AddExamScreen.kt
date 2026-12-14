@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -19,9 +20,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +44,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -42,11 +52,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import s3562935.saiseemala.examperformanceanalyzer.data.ExamWithSubjects
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 private val FormInk = Color(0xFF182B49)
 private val FormMuted = Color(0xFF7B8798)
 private val FormBg = Color(0xFFF5F7FB)
 private val FormTeal = Color(0xFF20A78A)
+private val TeessideComputerScienceModules = listOf(
+    "Artificial Intelligence Foundations",
+    "Big Data and Business Intelligence",
+    "Computing Masters Project",
+    "Machine Learning",
+    "Mobile App Development",
+    "Object Oriented Development",
+    "Research Methods",
+)
 
 data class ExamDraft(
     val name: String,
@@ -56,6 +80,7 @@ data class ExamDraft(
     val maximumMarks: Int,
     val percentage: Double,
     val grade: String,
+    val id: Long? = null,
 )
 
 data class SubjectMarkDraft(
@@ -64,22 +89,33 @@ data class SubjectMarkDraft(
     val maximumMarks: Int,
 )
 
-private class SubjectFormState {
-    var name by mutableStateOf("")
-    var marks by mutableStateOf("")
-    var maximum by mutableStateOf("100")
+private class SubjectFormState(name: String = "", marks: String = "", maximum: String = "100") {
+    var name by mutableStateOf(name)
+    var marks by mutableStateOf(marks)
+    var maximum by mutableStateOf(maximum)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddExamScreen(
     onBack: () -> Unit,
     onSave: (ExamDraft) -> Unit,
+    existingExam: ExamWithSubjects? = null,
     modifier: Modifier = Modifier,
 ) {
-    var examName by remember { mutableStateOf("") }
-    var examDate by remember { mutableStateOf("") }
+    var examName by remember(existingExam?.exam?.id) { mutableStateOf(existingExam?.exam?.name.orEmpty()) }
+    var examDate by remember(existingExam?.exam?.id) { mutableStateOf(existingExam?.exam?.date.orEmpty()) }
     var showErrors by remember { mutableStateOf(false) }
-    val subjects = remember { mutableStateListOf(SubjectFormState()) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    val datePickerState = rememberDatePickerState()
+    val subjects = remember(existingExam?.exam?.id) {
+        mutableStateListOf<SubjectFormState>().apply {
+            existingExam?.subjects?.forEach { subject ->
+                add(SubjectFormState(subject.name, subject.marksObtained.toString(), subject.maximumMarks.toString()))
+            }
+            if (isEmpty()) add(SubjectFormState())
+        }
+    }
 
     val parsedSubjects = subjects.mapNotNull { form ->
         val marks = form.marks.toIntOrNull()
@@ -102,7 +138,7 @@ fun AddExamScreen(
             }
             Spacer(Modifier.width(4.dp))
             Column {
-                Text("New exam", color = FormInk, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text(if (existingExam == null) "New exam" else "Edit exam", color = FormInk, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 Text("Enter your exam and subject marks", color = FormMuted, fontSize = 12.sp)
             }
         }
@@ -125,15 +161,44 @@ fun AddExamScreen(
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(
             value = examDate,
-            onValueChange = { examDate = it },
-            modifier = Modifier.fillMaxWidth(),
+            onValueChange = {},
+            readOnly = true,
+            modifier = Modifier.fillMaxWidth().clickable { showDatePicker = true },
             label = { Text("Exam date") },
-            placeholder = { Text("DD/MM/YYYY") },
+            placeholder = { Text("Select date") },
+            trailingIcon = {
+                IconButton(onClick = { showDatePicker = true }) {
+                    Icon(Icons.Default.CalendarMonth, contentDescription = "Choose exam date")
+                }
+            },
             singleLine = true,
             isError = showErrors && examDate.isBlank(),
             shape = RoundedCornerShape(14.dp),
         )
         if (showErrors && examDate.isBlank()) FormError("Enter the exam date")
+
+        if (showDatePicker) {
+            DatePickerDialog(
+                onDismissRequest = { showDatePicker = false },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            datePickerState.selectedDateMillis?.let { selectedMillis ->
+                                examDate = SimpleDateFormat("dd/MM/yyyy", Locale.UK).apply {
+                                    timeZone = TimeZone.getTimeZone("UTC")
+                                }.format(Date(selectedMillis))
+                            }
+                            showDatePicker = false
+                        },
+                    ) { Text("Select") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+                },
+            ) {
+                DatePicker(state = datePickerState)
+            }
+        }
 
         Spacer(Modifier.height(24.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -152,6 +217,7 @@ fun AddExamScreen(
             SubjectEntry(
                 index = index,
                 subject = subject,
+                availableSubjects = TeessideComputerScienceModules,
                 canRemove = subjects.size > 1,
                 onRemove = { subjects.remove(subject) },
             )
@@ -198,6 +264,7 @@ fun AddExamScreen(
                             maximumMarks = maximumMarks,
                             percentage = percentage,
                             grade = grade,
+                            id = existingExam?.exam?.id,
                         ),
                     )
                 }
@@ -205,14 +272,22 @@ fun AddExamScreen(
             modifier = Modifier.fillMaxWidth().height(54.dp),
             shape = RoundedCornerShape(16.dp),
         ) {
-            Text("Save exam", fontWeight = FontWeight.SemiBold)
+            Text(if (existingExam == null) "Save exam" else "Save changes", fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(20.dp))
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SubjectEntry(index: Int, subject: SubjectFormState, canRemove: Boolean, onRemove: () -> Unit) {
+private fun SubjectEntry(
+    index: Int,
+    subject: SubjectFormState,
+    availableSubjects: List<String>,
+    canRemove: Boolean,
+    onRemove: () -> Unit,
+) {
+    var subjectMenuExpanded by remember { mutableStateOf(false) }
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -226,15 +301,36 @@ private fun SubjectEntry(index: Int, subject: SubjectFormState, canRemove: Boole
                     }
                 }
             }
-            OutlinedTextField(
-                value = subject.name,
-                onValueChange = { subject.name = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Subject name") },
-                placeholder = { Text("e.g. Mathematics") },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-            )
+            ExposedDropdownMenuBox(
+                expanded = subjectMenuExpanded,
+                onExpandedChange = { subjectMenuExpanded = !subjectMenuExpanded },
+            ) {
+                OutlinedTextField(
+                    value = subject.name,
+                    onValueChange = {},
+                    readOnly = true,
+                    modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                    label = { Text("Subject") },
+                    placeholder = { Text("Select a module") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = subjectMenuExpanded) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                )
+                ExposedDropdownMenu(
+                    expanded = subjectMenuExpanded,
+                    onDismissRequest = { subjectMenuExpanded = false },
+                ) {
+                    availableSubjects.forEach { module ->
+                        DropdownMenuItem(
+                            text = { Text(module) },
+                            onClick = {
+                                subject.name = module
+                                subjectMenuExpanded = false
+                            },
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(

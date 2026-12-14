@@ -1,37 +1,69 @@
 package s3562935.saiseemala.examperformanceanalyzer
 
-
+import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import s3562935.saiseemala.examperformanceanalyzer.data.ExamViewModel
-
+import s3562935.saiseemala.examperformanceanalyzer.data.UserData
+import s3562935.saiseemala.examperformanceanalyzer.exportreport.ExamReportPdfGenerator
 
 private object ExamRoutes {
     const val Home = "home"
+    const val MyExams = "my_exams"
+    const val Analysis = "analysis"
+    const val Profile = "profile"
+    const val Login = "login"
+    const val Goal = "goal"
     const val AddExam = "add_exam"
+    const val EditExam = "edit_exam/{examId}"
     const val ExamDetail = "exam/{examId}"
 
     fun examDetail(examId: String) = "exam/$examId"
+    fun editExam(examId: Long) = "edit_exam/$examId"
 }
 
 class HomeScreenActivity : ComponentActivity() {
@@ -43,7 +75,32 @@ class HomeScreenActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 val navController = rememberNavController()
+                val context = LocalContext.current
+                val coroutineScope = rememberCoroutineScope()
+                var pendingPdfBytes by remember { mutableStateOf<ByteArray?>(null) }
+                val createPdfLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.CreateDocument("application/pdf"),
+                ) { uri ->
+                    val pdfBytes = pendingPdfBytes
+                    pendingPdfBytes = null
+                    if (uri != null && pdfBytes != null) {
+                        coroutineScope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    val output = context.contentResolver.openOutputStream(uri)
+                                        ?: error("Unable to open the selected file")
+                                    output.use { it.write(pdfBytes) }
+                                }
+                                Toast.makeText(context, "Exam report saved as PDF", Toast.LENGTH_LONG).show()
+                            } catch (error: Exception) {
+                                Log.e("ExamPdfExport", "Failed to save the generated PDF", error)
+                                Toast.makeText(context, "Could not save PDF: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                }
                 val storedExams by viewModel.exams.collectAsState()
+                val goal by viewModel.goal.collectAsState()
                 val exams = storedExams.map { record ->
                     ExamSummary(
                         id = record.exam.id.toString(),
@@ -56,43 +113,162 @@ class HomeScreenActivity : ComponentActivity() {
                 val totalScored = storedExams.sumOf { it.exam.totalMarks }
                 val totalPossible = storedExams.sumOf { it.exam.maximumMarks }
                 val overallPercentage = if (totalPossible == 0) 0 else totalScored * 100 / totalPossible
+                val backStackEntry by navController.currentBackStackEntryAsState()
+                val currentRoute = backStackEntry?.destination?.route
+                val tabs = listOf(
+                    BottomTab("Home", ExamRoutes.Home, Icons.Default.Home),
+                    BottomTab("My Exams", ExamRoutes.MyExams, Icons.Default.MenuBook),
+                    BottomTab("Analysis", ExamRoutes.Analysis, Icons.Default.BarChart),
+                    BottomTab("Profile", ExamRoutes.Profile, Icons.Default.Person),
+                )
 
-                NavHost(
-                    navController = navController,
-                    startDestination = ExamRoutes.Home,
-                ) {
-                    composable(ExamRoutes.Home) {
-                        HomeScreen(
-                            exams = exams,
-                            overallPercentage = overallPercentage,
-                            performancePoints = exams.reversed().map { it.percentage.toFloat() },
-                            onAddExam = { navController.navigate(ExamRoutes.AddExam) },
-                            onExamClick = { examId ->
-                                navController.navigate(ExamRoutes.examDetail(examId))
-                            },
-                        )
-                    }
+                Scaffold(
+                    bottomBar = {
+                        if (tabs.any { it.route == currentRoute }) {
+                            NavigationBar(containerColor = Color.White) {
+                                tabs.forEach { tab ->
+                                    NavigationBarItem(
+                                        selected = currentRoute == tab.route,
+                                        onClick = {
+                                            navController.navigate(tab.route) {
+                                                popUpTo(ExamRoutes.Home) { saveState = true }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        },
+                                        icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                        label = { Text(tab.label) },
+                                    )
+                                }
+                            }
+                        }
+                    },
+                ) { innerPadding ->
+                    NavHost(
+                        navController = navController,
+                        startDestination = ExamRoutes.Home,
+                        modifier = Modifier.padding(innerPadding),
+                    ) {
+                        composable(ExamRoutes.Home) {
+                            HomeScreen(
+                                exams = exams,
+                                overallPercentage = overallPercentage,
+                                performancePoints = exams.reversed().map { it.percentage.toFloat() },
+                                onAddExam = { navController.navigate(ExamRoutes.AddExam) },
+                                onExamClick = { examId ->
+                                    navController.navigate(ExamRoutes.examDetail(examId))
+                                },
+                                goal = goal,
+                                onGoalClick = { navController.navigate(ExamRoutes.Goal) },
+                            )
+                        }
 
-                    composable(ExamRoutes.AddExam) {
-                        AddExamScreen(
-                            onBack = { navController.popBackStack() },
-                            onSave = { draft ->
-                                viewModel.addExam(draft)
-                                navController.popBackStack()
-                            },
-                        )
-                    }
+                        composable(ExamRoutes.AddExam) {
+                            AddExamScreen(
+                                onBack = { navController.popBackStack() },
+                                onSave = { draft ->
+                                    viewModel.saveExam(draft)
+                                    navController.popBackStack()
+                                },
+                            )
+                        }
 
-                    composable(
-                        route = ExamRoutes.ExamDetail,
-                        arguments = listOf(navArgument("examId") { type = NavType.StringType }),
-                    ) { backStackEntry ->
-                        val examId = backStackEntry.arguments?.getString("examId")?.toLongOrNull()
-                        val selectedExam = storedExams.firstOrNull { it.exam.id == examId }
-                        ExamDetailScreen(
-                            exam = selectedExam,
-                            onBack = { navController.popBackStack() },
-                        )
+                        composable(
+                            route = ExamRoutes.EditExam,
+                            arguments = listOf(navArgument("examId") { type = NavType.LongType }),
+                        ) { backStackEntry ->
+                            val examId = backStackEntry.arguments?.getLong("examId")
+                            val selectedExam = storedExams.firstOrNull { it.exam.id == examId }
+                            if (selectedExam == null) {
+                                PlaceholderScreen(title = "Exam not found")
+                            } else {
+                                AddExamScreen(
+                                    existingExam = selectedExam,
+                                    onBack = { navController.popBackStack() },
+                                    onSave = { draft ->
+                                        viewModel.saveExam(draft)
+                                        navController.popBackStack()
+                                    },
+                                )
+                            }
+                        }
+
+                        composable(ExamRoutes.MyExams) {
+                            MyExamsScreen(
+                                exams = exams,
+                                onExamClick = { examId ->
+                                    navController.navigate(ExamRoutes.examDetail(examId))
+                                },
+                                onAddExam = { navController.navigate(ExamRoutes.AddExam) },
+                            )
+                        }
+
+                        composable(ExamRoutes.Goal) {
+                            GoalSettingScreen(
+                                currentScore = overallPercentage,
+                                hasExams = exams.isNotEmpty(),
+                                existingGoal = goal,
+                                onBack = { navController.popBackStack() },
+                                onSave = { draft ->
+                                    viewModel.saveGoal(draft)
+                                    navController.popBackStack()
+                                },
+                            )
+                        }
+
+                        composable(ExamRoutes.Analysis) {
+                            AnalysisScreen(exams = storedExams)
+                        }
+
+                        composable(ExamRoutes.Profile) {
+                            ProfileScreen(
+                                onLogout = {
+
+                                    //clear login status
+                                    context.startActivity(Intent(context, SignInActivity::class.java))
+                                    (context as Activity).finish()
+//                                    navController.navigate(ExamRoutes.Login) {
+//                                        popUpTo(ExamRoutes.Home) { inclusive = true }
+//                                        launchSingleTop = true
+//                                    }
+                                },
+                            )
+                        }
+
+                        composable(
+                            route = ExamRoutes.ExamDetail,
+                            arguments = listOf(navArgument("examId") { type = NavType.StringType }),
+                        ) { backStackEntry ->
+                            val examId = backStackEntry.arguments?.getString("examId")?.toLongOrNull()
+                            val selectedExam = storedExams.firstOrNull { it.exam.id == examId }
+                            ExamDetailScreen(
+                                exam = selectedExam,
+                                onBack = { navController.popBackStack() },
+                                onEdit = { id -> navController.navigate(ExamRoutes.editExam(id)) },
+                                onDelete = { id ->
+                                    viewModel.deleteExam(id)
+                                    navController.popBackStack(ExamRoutes.Home, inclusive = false)
+                                },
+                                onExportPdf = { exam ->
+                                    coroutineScope.launch {
+                                        try {
+                                            val pdfBytes = withContext(Dispatchers.IO) {
+                                                ExamReportPdfGenerator.generate(exam)
+                                            }
+                                            pendingPdfBytes = pdfBytes
+                                            val safeName = exam.exam.name
+                                                .replace(Regex("[^A-Za-z0-9_-]"), "_")
+                                                .trim('_')
+                                                .ifBlank { "exam" }
+                                            createPdfLauncher.launch("${safeName}_report.pdf")
+                                        } catch (error: Exception) {
+                                            Log.e("ExamPdfExport", "Failed to generate the exam report", error)
+                                            Toast.makeText(context, "Could not generate PDF: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -102,338 +278,18 @@ class HomeScreenActivity : ComponentActivity() {
 
 @Composable
 private fun PlaceholderScreen(title: String) {
-    Scaffold { innerPadding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(innerPadding),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(title, style = MaterialTheme.typography.headlineSmall)
-        }
+    Column(
+        modifier = Modifier.fillMaxSize().background(Color(0xFFF5F7FB)).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(title, style = MaterialTheme.typography.headlineMedium, color = Color(0xFF182B49))
+        Text("This section is ready for the next feature.", color = Color(0xFF7B8798))
     }
 }
 
-
-
-//val Blue = Color(0xFF4059D6)
-val LightBackground = Color(0xFFF5F6FA)
-//
-//
-//class HomeScreenActivity : ComponentActivity() {
-//    override fun onCreate(savedInstanceState: Bundle?) {
-//        super.onCreate(savedInstanceState)
-//        setContent {
-//            ExamHomeScreen()
-//        }
-//    }
-//}
-
-//@Composable
-//fun ExamHomeScreen() {
-//
-//    Scaffold(
-//        containerColor = LightBackground,
-//        bottomBar = {
-//            NavigationBar(
-//                containerColor = Color.White
-//            ) {
-//                NavigationBarItem(
-//                    selected = true,
-//                    onClick = {},
-//                    icon = { Icon(Icons.Default.Home, null) },
-//                    label = { Text("Home") }
-//                )
-//
-//                NavigationBarItem(
-//                    selected = false,
-//                    onClick = {},
-//                    icon = { Icon(Icons.Default.MenuBook, null) },
-//                    label = { Text("Exams") }
-//                )
-//            }
-//        },
-//        floatingActionButton = {
-//            FloatingActionButton(
-//                onClick = {},
-//                containerColor = Blue,
-//                contentColor = Color.White
-//            ) {
-//                Icon(Icons.Default.Add, "Add Exam")
-//            }
-//        }
-//    ) { padding ->
-//
-//        LazyColumn(
-//            modifier = Modifier
-//                .fillMaxSize()
-//                .padding(padding)
-//                .padding(16.dp),
-//            verticalArrangement = Arrangement.spacedBy(18.dp)
-//        ) {
-//
-//            // Header
-//
-//            item {
-//                Row(
-//                    modifier = Modifier.fillMaxWidth(),
-//                    horizontalArrangement = Arrangement.SpaceBetween,
-//                    verticalAlignment = Alignment.CenterVertically
-//                ) {
-//                    Column {
-//                        Text(
-//                            "Hello, Student!",
-//                            fontSize = 23.sp,
-//                            fontWeight = FontWeight.Bold
-//                        )
-//
-//                        Text(
-//                            "Welcome to your dashboard",
-//                            color = Color.Gray,
-//                            fontSize = 13.sp
-//                        )
-//                    }
-//
-//                    Icon(
-//                        Icons.Default.Person,
-//                        contentDescription = "Profile",
-//                        tint = Blue,
-//                        modifier = Modifier.size(30.dp)
-//                    )
-//                }
-//            }
-//
-//            // Overview
-//
-//            item {
-//                Text(
-//                    "Overview",
-//                    fontSize = 18.sp,
-//                    fontWeight = FontWeight.Bold
-//                )
-//
-//                Spacer(Modifier.height(10.dp))
-//
-//                Row(
-//                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-//                ) {
-//                    SimpleCard(
-//                        title = "Total Exams",
-//                        value = "12",
-//                        modifier = Modifier.weight(1f)
-//                    )
-//
-//                    SimpleCard(
-//                        title = "Average Score",
-//                        value = "85%",
-//                        modifier = Modifier.weight(1f)
-//                    )
-//                }
-//            }
-//
-//            // Latest Exam
-//
-//            item {
-//                Text(
-//                    "Latest Exam",
-//                    fontSize = 18.sp,
-//                    fontWeight = FontWeight.Bold
-//                )
-//
-//                Card(
-//                    modifier = Modifier
-//                        .fillMaxWidth()
-//                        .padding(top = 10.dp),
-//                    colors = CardDefaults.cardColors(
-//                        containerColor = Color.White
-//                    ),
-//                    shape = RoundedCornerShape(15.dp)
-//                ) {
-//                    Column(
-//                        modifier = Modifier.padding(16.dp)
-//                    ) {
-//                        Text(
-//                            "Mid Term Examination",
-//                            fontWeight = FontWeight.Bold,
-//                            fontSize = 16.sp
-//                        )
-//
-//                        Text(
-//                            "18 November 2026",
-//                            color = Color.Gray,
-//                            fontSize = 12.sp
-//                        )
-//
-//                        Spacer(Modifier.height(12.dp))
-//
-//                        Text(
-//                            "88%",
-//                            fontSize = 30.sp,
-//                            fontWeight = FontWeight.Bold,
-//                            color = Blue
-//                        )
-//
-//                        Text("Grade: A+")
-//
-//                        Spacer(Modifier.height(12.dp))
-//
-//                        Text("Mathematics       92/100")
-//                        Text("Science                  86/100")
-//                        Text("English                   88/100")
-//                        Text("Social                     84/100")
-//                    }
-//                }
-//            }
-//
-//            // Performance
-//
-//            item {
-//                Text(
-//                    "Performance",
-//                    fontSize = 18.sp,
-//                    fontWeight = FontWeight.Bold
-//                )
-//
-//                Card(
-//                    modifier = Modifier
-//                        .fillMaxWidth()
-//                        .padding(top = 10.dp),
-//                    colors = CardDefaults.cardColors(
-//                        containerColor = Color.White
-//                    ),
-//                    shape = RoundedCornerShape(15.dp)
-//                ) {
-//                    Column(
-//                        modifier = Modifier.padding(16.dp)
-//                    ) {
-//                        Text("Your exam performance")
-//
-//                        Spacer(Modifier.height(15.dp))
-//
-//                        Text("Exam 1                         72%")
-//                        LinearProgressIndicator(
-//                            progress = { 0.72f },
-//                            modifier = Modifier.fillMaxWidth(),
-//                            color = Blue
-//                        )
-//
-//                        Spacer(Modifier.height(12.dp))
-//
-//                        Text("Exam 2                         80%")
-//                        LinearProgressIndicator(
-//                            progress = { 0.80f },
-//                            modifier = Modifier.fillMaxWidth(),
-//                            color = Blue
-//                        )
-//
-//                        Spacer(Modifier.height(12.dp))
-//
-//                        Text("Exam 3                         88%")
-//                        LinearProgressIndicator(
-//                            progress = { 0.88f },
-//                            modifier = Modifier.fillMaxWidth(),
-//                            color = Blue
-//                        )
-//                    }
-//                }
-//            }
-//
-//            // Recent Exams
-//
-//            item {
-//                Text(
-//                    "Recent Exams",
-//                    fontSize = 18.sp,
-//                    fontWeight = FontWeight.Bold
-//                )
-//            }
-//
-//            item {
-//                RecentExam("Unit Test 03", "10 Nov 2026", "82%", "A")
-//            }
-//
-//            item {
-//                RecentExam("Unit Test 02", "02 Nov 2026", "76%", "B+")
-//            }
-//
-//            item {
-//                RecentExam("Unit Test 01", "22 Oct 2026", "71%", "B")
-//            }
-//        }
-//    }
-//}
-//
-//@Composable
-//fun SimpleCard(
-//    title: String,
-//    value: String,
-//    modifier: Modifier = Modifier
-//) {
-//    Card(
-//        modifier = modifier,
-//        colors = CardDefaults.cardColors(
-//            containerColor = Color.White
-//        ),
-//        shape = RoundedCornerShape(15.dp)
-//    ) {
-//        Column(
-//            modifier = Modifier.padding(16.dp)
-//        ) {
-//            Text(title, color = Color.Gray, fontSize = 13.sp)
-//
-//            Spacer(Modifier.height(8.dp))
-//
-//            Text(
-//                value,
-//                fontSize = 25.sp,
-//                fontWeight = FontWeight.Bold,
-//                color = Blue
-//            )
-//        }
-//    }
-//}
-//
-//@Composable
-//fun RecentExam(
-//    name: String,
-//    date: String,
-//    percentage: String,
-//    grade: String
-//) {
-//    Card(
-//        modifier = Modifier.fillMaxWidth(),
-//        colors = CardDefaults.cardColors(
-//            containerColor = Color.White
-//        ),
-//        shape = RoundedCornerShape(12.dp)
-//    ) {
-//        Row(
-//            modifier = Modifier
-//                .fillMaxWidth()
-//                .padding(15.dp),
-//            horizontalArrangement = Arrangement.SpaceBetween,
-//            verticalAlignment = Alignment.CenterVertically
-//        ) {
-//            Column {
-//                Text(name, fontWeight = FontWeight.SemiBold)
-//                Text(date, fontSize = 12.sp, color = Color.Gray)
-//            }
-//
-//            Column(horizontalAlignment = Alignment.End) {
-//                Text(
-//                    percentage,
-//                    fontWeight = FontWeight.Bold,
-//                    color = Blue
-//                )
-//                Text("Grade $grade", fontSize = 12.sp)
-//            }
-//        }
-//    }
-//}
-//
-//@Preview(showBackground = true)
-//@Composable
-//fun ExamHomePreview() {
-//    MaterialTheme {
-//        ExamHomeScreen()
-//    }
-//}
+private data class BottomTab(
+    val label: String,
+    val route: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+)

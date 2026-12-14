@@ -1,6 +1,7 @@
 package s3562935.saiseemala.examperformanceanalyzer
 
 
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +29,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import s3562935.saiseemala.examperformanceanalyzer.data.StudyGoalEntity
 
 private val Ink = Color(0xFF182B49)
 private val Muted = Color(0xFF7B8798)
@@ -65,6 +68,8 @@ fun HomeScreen(
     performancePoints: List<Float>,
     onAddExam: () -> Unit,
     onExamClick: (String) -> Unit,
+    goal: StudyGoalEntity? = null,
+    onGoalClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxSize().background(CanvasBg)) {
@@ -100,6 +105,15 @@ fun HomeScreen(
                         modifier = Modifier.weight(1f),
                     )
                 }
+            }
+
+            item {
+                GoalStatusCard(
+                    currentScore = overallPercentage,
+                    hasExams = exams.isNotEmpty(),
+                    goal = goal,
+                    onClick = onGoalClick,
+                )
             }
 
             item {
@@ -141,14 +155,14 @@ fun HomeScreen(
                         Text("Recent exams", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Text("A quick look at your latest results", color = Muted, fontSize = 12.sp)
                     }
-                    Icon(Icons.Default.ArrowForward, contentDescription = "View all exams", tint = Muted, modifier = Modifier.size(19.dp))
+//                    Icon(Icons.Default.ArrowForward, contentDescription = "View all exams", tint = Muted, modifier = Modifier.size(19.dp))
                 }
             }
 
             if (exams.isEmpty()) {
                 item { EmptyExamCard(onAddExam) }
             } else {
-                items(exams.take(4), key = { it.id }) { exam ->
+                items(exams.take(2), key = { it.id }) { exam ->
                     ExamRow(exam = exam, onClick = { onExamClick(exam.id) })
                 }
             }
@@ -162,6 +176,65 @@ fun HomeScreen(
             shape = RoundedCornerShape(18.dp),
         ) {
             Icon(Icons.Default.Add, contentDescription = "Add exam")
+        }
+    }
+}
+
+@Composable
+private fun GoalStatusCard(
+    currentScore: Int,
+    hasExams: Boolean,
+    goal: StudyGoalEntity?,
+    onClick: () -> Unit,
+) {
+    val progress = if (goal == null || !hasExams) 0f else
+        (currentScore.toFloat() / goal.targetPercentage.coerceAtLeast(1)).coerceIn(0f, 1f)
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(36.dp).background(PaleTeal, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.TrendingUp, contentDescription = null, tint = Teal, modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Current goal", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        when {
+                            goal == null -> "Set a score target to track your progress"
+                            !hasExams -> "Log an exam to start tracking your goal"
+                            currentScore >= goal.targetPercentage -> "Goal reached — great work!"
+                            else -> "${goal.targetPercentage - currentScore}% to your target"
+                        },
+                        color = Muted,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                    )
+                }
+                Text(
+                    if (goal == null) "Set goal" else "${goal.targetPercentage}%",
+                    color = Teal,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            if (goal != null) {
+                Spacer(Modifier.height(12.dp))
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth().height(6.dp),
+                    color = Teal,
+                    trackColor = PaleTeal,
+                )
+                if (!goal.targetDate.isNullOrBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("Target date: ${goal.targetDate}", color = Muted, fontSize = 10.sp)
+                }
+            }
         }
     }
 }
